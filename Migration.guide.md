@@ -1,6 +1,68 @@
 # Migration Guides
 
 
+## 3.x.x -> 4.x.x
+There are no built-in helpers anymore. The `escape` helper became an optional named export `escapeHtml`. Import it and add it to the template helpers. The template option `escape: true` and the action `raw` are removed - escaping is explicit, per placeholder.
+
+```js
+// Built-in helper 'escape'
+// Before
+const fn = morph.build ({ template: `<p>{{ comment : escape }}</p>` })
+// After 4.x.x
+import morph, { escapeHtml } from '@peter.naydenov/morph'
+const fn = morph.build ({
+                  template: `<p>{{ comment : escapeHtml }}</p>`
+                , helpers : { escapeHtml }
+            })
+// Any name works: helpers: { esc: escapeHtml } -> {{ comment : esc }}
+
+
+// Inside helpers
+// Before
+useHelper ( 'escape', data.name )
+// After 4.x.x - 'escapeHtml' must be in the template helpers
+useHelper ( 'escapeHtml', data.name )
+
+
+// Template option 'escape: true'
+// Before
+const fn = morph.build ({
+                  template: `<p>{{ name }}</p><div>{{ bio }}</div>`
+                , escape  : true
+            })
+// After 4.x.x - add escapeHtml to every placeholder that renders user data
+const fn = morph.build ({
+                  template: `<p>{{ name : escapeHtml }}</p><div>{{ bio : escapeHtml }}</div>`
+                , helpers : { escapeHtml }
+            })
+// An 'escape' property (true or false) left in the description makes 'build' fail with:
+// Error: Template option "escape" was removed in v4. Add the escapeHtml helper to the placeholders that need it.
+
+
+// Action 'raw'
+// Before
+`{{ trustedHtml : raw }}`
+// After 4.x.x - just remove it
+`{{ trustedHtml }}`
+
+
+// CommonJS and UMD
+// Before
+const morph = require ( '@peter.naydenov/morph' )   // 'escape' was built in
+// After 4.x.x
+const morph = require ( '@peter.naydenov/morph' )
+const fn = morph.build ({ template: `{{ x : escapeHtml }}`, helpers: { escapeHtml: morph.escapeHtml } })
+// UMD: window.morph.escapeHtml
+```
+
+`escapeHtml` must stay to the right of helpers that add markup - actions run from right to left: `{{ items : li, escapeHtml }}`.
+
+Two more changes in 4.0.0:
+- Templates keep their whitespace as written. Runs of whitespace are no longer collapsed. Output compared as an exact string may change.
+- `useHelper ( name, value )` uses any value you pass, including `''`, `0`, `false`, `null` and `undefined`. Only an omitted value falls back to the caller's data.
+
+
+
 ## 2.x.x -> 3.x.x
 The `render` function now takes a command as its first argument. Available commands are: `render`, `debug`, and `snippets`. Other arguments have no changes. Just shifted right. The second argument becomes the data, the third is dependencies, and the fourth is a list of post-processing functions.
 
