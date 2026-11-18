@@ -10,6 +10,7 @@
  *   - Version 1.0.0: December 28st, 2024
  *
  */
+import { escapeHtml } from './methods/_escape.js';
 export type Template = import('./methods/build.js').Template;
 export type RenderFn = import('./methods/build.js').RenderFn;
 export type MorphErrorFn = (() => string) & {
@@ -135,4 +136,5 @@ declare const morphAPI: {
     clear: typeof clear;
     remove: typeof remove;
 };
+export { escapeHtml };
 export default morphAPI;

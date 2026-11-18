@@ -9,19 +9,17 @@
  * @param {Function} deps._setupActions - Action-chain parser
  * @param {Function} deps.executeActions - Action executor
  * @param {Function} deps.render - Helper/template renderer
- * @param {Function} deps.escapeHtml - HTML escaper for data-only placeholders
  * @param {Function} deps.neutralizeTags - Placeholder-tag neutralizer ('curry' renders)
  * @param {Function} deps.missingHelper - Error-string builder for unavailable helpers
  * @returns {Function} The processPlaceholders function
  */
-declare function processPlaceholdersFactory({ _defineData, _defineDataType, _actionSupply, _setupActions, executeActions, render, escapeHtml, neutralizeTags, missingHelper }: {
+declare function processPlaceholdersFactory({ _defineData, _defineDataType, _actionSupply, _setupActions, executeActions, render, neutralizeTags, missingHelper }: {
     _defineData: Function;
     _defineDataType: Function;
     _actionSupply: Function;
     _setupActions: Function;
     executeActions: Function;
     render: Function;
-    escapeHtml: Function;
     neutralizeTags: Function;
     missingHelper: Function;
 }): Function;
