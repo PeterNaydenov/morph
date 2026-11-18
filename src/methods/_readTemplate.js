@@ -5,11 +5,10 @@
  * @param {object} deps
  * @param {object} deps.settings - Template delimiters
  * @param {Function} deps._chopTemplate - Template chopping function
- * @param {Function} deps.escapeHelper - Built-in 'escape' helper
  * @param {Function} deps.restoreTags - Restores neutralized placeholder tags
  * @returns {Function} The _readTemplate function
  */
-function _readTemplateFactory ({ settings, _chopTemplate, escapeHelper, restoreTags }) {
+function _readTemplateFactory ({ settings, _chopTemplate, restoreTags }) {
 
 
 
@@ -26,6 +25,26 @@ function readData ( field ) {
 
 
 /**
+ * Gives a render function from build() the shape of a helper. Helpers are
+ * called with one object ({ data, dependencies, ... }), a render function
+ * with a command first. Other helpers pass through unchanged.
+ * A value that is not an object is wrapped as { text: value }, like for string
+ * helpers - a render function would read a string as a debug instruction.
+ *
+ * @param {any} helper - Helper function, string template or render function
+ * @returns {any} The helper, with render functions wrapped
+ */
+function asHelper ( helper ) {
+    if ( typeof helper !== 'function'  ||  helper.__isMorphTemplate !== true )   return helper
+    return ({ data, dependencies }) => {
+            const input = ( typeof data === 'object'  &&  data !== null )  ?  data  :  { text: data }
+            return helper ( 'render', input, dependencies )
+        }
+} // asHelper func.
+
+
+
+/**
  * Parses and validates a template description object.
  * 
  * Extracts placeholders, validates helpers, and prepares template for building.
@@ -34,35 +53,34 @@ function readData ( field ) {
  * @param {string} tpl.template - Template string with placeholders
  * @param {object} [tpl.helpers={}] - Optional helper functions
  * @param {object} [tpl.handshake] - Optional example data
- * @param {boolean} [tpl.escape=false] - Optional. HTML-escape the output of data-only placeholders
  *
  * @returns {object} Template parsing result containing:
  *   - hasError: Error message or null
  *   - placeholders: Array of placeholder objects
  *   - chop: Array of template parts
- *   - helpers: Helper functions object (includes the built-in 'escape' helper)
+ *   - helpers: Helper functions object
  *   - handshake: Example data object
  *   - snippets: Object mapping snippet names to placeholders
- *   - escape: Escape flag of the template
  */
 function _readTemplate ( tpl ) {
     const
-             { template, helpers={}, handshake, escape=false } = tpl
+             { template, helpers={}, handshake } = tpl
             ,{ TG_PRX, TG_SFX, TG_SIZE_P, TG_SIZE_S } = settings
             , placeholders = []
             , snippets = {}
             ;
 
-    // Remove from template all html comments and multiple spaces
-    const Thetemplate = (typeof template === 'string')  ? template
-                                                                .replace(/<!--[\s\S]*?-->/g, '')
-                                                                .replace ( /\s{2,}/g, ' ' ) 
+    // Remove html comments from the template. Whitespace stays as written:
+    // collapsing it would corrupt <pre>, <textarea> and non-HTML templates
+    const Thetemplate = (typeof template === 'string')  ? template.replace(/<!--[\s\S]*?-->/g, '')
                                                         : template
 
     let hasError = null;
     const chop = _chopTemplate (settings)( Thetemplate );
 
-    if ( typeof chop  === 'string' )   hasError = chop
+    // Removed in v4 - fail loudly, so a template that relied on it doesn't render unescaped
+    if ( 'escape' in tpl )   hasError = `Error: Template option "escape" was removed in v4. Add the escapeHtml helper to the placeholders that need it.`
+    else if ( typeof chop  === 'string' )   hasError = chop
     else {
               chop.forEach ( (item,i) => {
                               const 
@@ -80,12 +98,6 @@ function _readTemplate ( tpl ) {
                                                               , action : x[2] ? x[2].split(',').map ( x => x.trim()) : null
                                                               , name   : x[3] ? x[3].trim() : null
                                                       }
-                                              // With template escaping on, action 'raw' is a marker, not a helper
-                                              if ( escape  &&  holder.action  &&  holder.action.includes ( 'raw' )) {
-                                                              holder.raw = true
-                                                              const rest = holder.action.filter ( a => a !== 'raw' )
-                                                              holder.action = rest.length ? rest : null
-                                                      }
                                               placeholders.push ( holder )
                                               snippets[placeholders.length-1] = holder
                                               if ( holder.name )   snippets[holder.name] = holder
@@ -102,10 +114,9 @@ function _readTemplate ( tpl ) {
               hasError
             , placeholders
             , chop
-            , helpers : { escape: escapeHelper, ...helpers }   // Built-in helpers first. User helpers can override them.
+            , helpers : Object.fromEntries ( Object.entries ( helpers ).map ( ([ k, h ]) => [ k, asHelper ( h ) ] ))
             , handshake
             , snippets
-            , escape
             }
     } // _readTemplate func.
 
