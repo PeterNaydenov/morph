@@ -9,12 +9,11 @@
  * @param {Function} deps._setupActions - Action-chain parser
  * @param {Function} deps.executeActions - Action executor
  * @param {Function} deps.render - Helper/template renderer
- * @param {Function} deps.escapeHtml - HTML escaper for data-only placeholders
  * @param {Function} deps.neutralizeTags - Placeholder-tag neutralizer ('curry' renders)
  * @param {Function} deps.missingHelper - Error-string builder for unavailable helpers
  * @returns {Function} The processPlaceholders function
  */
-function processPlaceholdersFactory ({ _defineData, _defineDataType, _actionSupply, _setupActions, executeActions, render, escapeHtml, neutralizeTags, missingHelper }) {
+function processPlaceholdersFactory ({ _defineData, _defineDataType, _actionSupply, _setupActions, executeActions, render, neutralizeTags, missingHelper }) {
 
 /**
  * Processes placeholders in the template with provided data and context.
@@ -29,30 +28,21 @@ function processPlaceholdersFactory ({ _defineData, _defineDataType, _actionSupp
  * @param {object} params.memory - Internal memory state
  * @param {array} params.args - Additional arguments
  * @param {boolean} params.onlySnippets - Whether to render only the selected placeholders
- * @param {boolean} [params.escape] - HTML-escape the output of data-only placeholders
  * @param {boolean} [params.neutralize] - Neutralize placeholder tags in the output values ('curry' render)
  * @returns {array} Rendered result - one string per data element
  */
-function processPlaceholders ({ d, chop, placeholders, original, helpers, dependencies, memory, args, onlySnippets, escape = false, neutralize = false }) {
+function processPlaceholders ({ d, chop, placeholders, original, helpers, dependencies, memory, args, onlySnippets, neutralize = false }) {
     const endData = []
 
     // useHelper factory, shared with executeActions. 'currentData' is the fallback
     // when the helper calls useHelper without its own data.
-    // A 'compiled template' is the render function returned by build(). It carries
-    // a __isMorphTemplate marker so we never confuse it with a user helper that
-    // happens to declare 2+ positional parameters.
-    const createUseHelperFactory = ( currentData ) => ( targetName, targetData ) => {
-            const
-                  targetFn = helpers[targetName]
-                , isCompiledTemplate = targetFn  &&  typeof targetFn === 'function'  &&  targetFn.__isMorphTemplate === true
-                ;
-            if ( !targetFn )   return missingHelper ( targetName )
-
-            if ( isCompiledTemplate ) {
-                    try   { return targetFn ( 'render', targetData || currentData, dependencies ) }
-                    catch ( e ) { return render ( targetData || currentData, targetName, helpers, original, dependencies, ...args ) }
-                }
-            return render ( targetData || currentData, targetName, helpers, original, dependencies, ...args )
+    // Render functions from build() are already wrapped as helpers by _readTemplate.
+    const createUseHelperFactory = ( currentData ) => ( targetName, ...target ) => {
+            if ( !helpers[targetName] )   return missingHelper ( targetName )
+            // Only an omitted argument falls back. Any passed value is used,
+            // including '', 0, false, null and undefined (e.g. a missing property)
+            const useData = target.length ? target[0] : currentData
+            return render ( useData, targetName, helpers, original, dependencies, ...args )
         } // createUseHelperFactory func.
 
 
@@ -62,14 +52,10 @@ function processPlaceholders ({ d, chop, placeholders, original, helpers, depend
                 , currentDElement = dElement   // 'overwrite' action can replace it
                 ;
 
-            // Single write point for placeholder results. Escaping covers data-only
-            // placeholders (helper output is the template author's code - trusted).
+            // Single write point for placeholder results.
             // Neutralizing covers every write - data can not inject placeholders via 'curry'.
             const place = ( holder, value ) => {
-                    let out = value
-                    if ( escape  &&  !holder.action  &&  !holder.raw )   out = escapeHtml ( out )
-                    if ( neutralize )   out = neutralizeTags ( out )
-                    cuts[holder.index] = out
+                    cuts[holder.index] = neutralize ? neutralizeTags ( value ) : value
                 } // place func.
 
             placeholders.forEach ( holder => {
