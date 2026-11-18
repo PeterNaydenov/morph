@@ -2,6 +2,19 @@
 
 
 
+### 4.0.0 (2026-11-18)
+- [x] Dependency update. @peter.naydenov/walk - v.7.0.2;
+- [x] Feature: A render function from `build()` can be used directly as a helper (in `helpers` or via `set`). It works in placeholder actions, not only through `useHelper`. It gets `data` and `dependencies`; a value that is not an object is passed as `{ text: value }`. Before, it rendered `Error: Wrong command "[object Object]"`. The `__isMorphTemplate` marker on render functions is now documented as public;
+- [x] Breaking: No built-in helpers. The built-in `escape` helper is removed. The same function is an optional named export `escapeHtml` (`import morph, { escapeHtml } from '@peter.naydenov/morph'`). Add it to `helpers` to use it. Not imported - tree-shaken;
+- [x] Breaking: CommonJS and UMD builds expose the helper as `morph.escapeHtml`;
+- [x] Breaking: Template option `escape: true` is removed. It escaped only placeholders without actions. An `escape` property in the template description makes `build` fail with an error. Add `escapeHtml` to the placeholders that need it;
+- [x] Breaking: Action `raw` is removed. It existed only to opt out of `escape: true`. `{{ x : raw }}` now renders the missing helper error;
+- [x] Debug instruction `helpers` lists only the template's helpers;
+- [x] Breaking: Templates keep their whitespace as written. Runs of whitespace are no longer collapsed into a single space, which corrupted `<pre>`, `<textarea>` and non-HTML templates. HTML comments are still removed. Output that is compared as an exact string may change;
+- [x] Fix: `useHelper(name, value)` ignored falsy values (`''`, `0`, `false`, `null`) and used the caller's data instead. `useHelper('escape', '')` rendered `[object Object]`, and recursion to 0 never stopped. Only an omitted value falls back to the current data now;
+
+
+
 ### 3.10.2 (2026-10-28)
 - [x] Dependency update. @peter.naydenov/stack - v.3.0.2;
 
