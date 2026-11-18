@@ -4,10 +4,9 @@
  * performs no imports.
  *
  * @param {object} deps
- * @param {Function} deps.escapeHelper - Built-in 'escape' helper (listed by debug instruction 'helpers')
  * @returns {{ handleDebug: Function, handleSet: Function, handleSnippets: Function }}
  */
-function processCommandsFactory ({ escapeHelper }) {
+function processCommandsFactory () {
 
 /**
  * Handles debug commands for template inspection.
@@ -31,8 +30,7 @@ function handleDebug(d, { handshake, helpers, placeholders, cuts }) {
             if (!handshake) return `Error: No handshake data.`
             return structuredClone(handshake)
         case 'helpers':
-            // List the template's own helpers. Built-ins stay hidden unless overridden.
-            return Object.keys(helpers).filter(k => helpers[k] !== escapeHelper).join(', ')
+            return Object.keys(helpers).join(', ')
         case 'placeholders':
             return placeholders.map(h => cuts[h.index]).join(', ')
         case 'count':
@@ -53,10 +51,9 @@ function handleDebug(d, { handshake, helpers, placeholders, cuts }) {
  * @param {array} context.chop - Current chopped template
  * @param {function} context.build - Build function
  * @param {object} context.buildDependencies - Build dependencies
- * @param {boolean} [context.escape] - Escape flag of the template
  * @returns {function} Modified template function
  */
-function handleSet(d, { helpers, handshake, placeholders, chop, build, buildDependencies, escape }) {
+function handleSet(d, { helpers, handshake, placeholders, chop, build, buildDependencies }) {
     if (typeof d !== 'object' || !d) return `Error: 'set' command requires an object with placeholders, helpers, handshake.`
 
     const newHelpers = { ...helpers, ...(d.helpers || {}) }
@@ -76,8 +73,7 @@ function handleSet(d, { helpers, handshake, placeholders, chop, build, buildDepe
     const newTpl = {
         template: newTemplateStr,
         helpers: newHelpers,
-        handshake: newHandshake,
-        escape
+        handshake: newHandshake
     }
 
     const result = build(newTpl, false, buildDependencies)
