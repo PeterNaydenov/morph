@@ -177,7 +177,7 @@ describe ( 'transformer: build', () => {
      it ( 'Use all data: @all, @root', () => {   // *** Address full data to placeholder -> @all
                 // Both are equivalent: @all === @root
                 const myTpl = {
-                                  template : `My name is {{ name }}. My web page is {{ @all : a, >morphWeb }}. Contact me on  {{ @root : a , >morphMail }}.`
+                                  template : `My name is {{ name }}. My web page is {{ @all : a, >morphWeb }}. Contact me on {{ @root : a , >morphMail }}.`
                                 , helpers  : {
                                                 a : `<a href="{{link}}">{{text}}</a>`
                                                 , morphWeb : ({ data }) => { 
@@ -566,7 +566,7 @@ describe ( 'transformer: build', () => {
                 }
                 const templateFn = morph.build ( myTemplateDescription );
                 const result = templateFn ( 'render', 'demo' );
-                expect ( result.trim() ).toBe ( `<h1>My title</h1> <ul><li><a href="item1.com">0.Item 1</a></li><li><a href="item2.com">1.Item 2</a></li><li><a href="item3.com">2.Item 3</a></li></ul>`)
+                expect ( result.trim() ).toBe ( `<h1>My title</h1>\n                                <ul><li><a href="item1.com">0.Item 1</a></li><li><a href="item2.com">1.Item 2</a></li><li><a href="item3.com">2.Item 3</a></li></ul>`)
         }) // it modify root data
 
 
@@ -764,19 +764,25 @@ describe ( 'transformer: build', () => {
     it ( 'Ignore comments from template', () => {
                 const
                    myTpl = {
-                                  template : `My name is 
-                                           <!-- 
+                                  template : `My name is <!--
                                                 multiline comment section
-                                                ... testing
-
-                                                --> 
-                                                {{ name }}.`
+                                                {{ secret }}
+                                                -->{{ name }}.`
                         };
                 const templateFn = morph.build ( myTpl );
-                const result = templateFn( 'render', { name: 'Peter' });
+                const result = templateFn( 'render', { name: 'Peter', secret: 'hidden' });
                 expect ( result ).toBe ( 'My name is Peter.' )
 
         }) // it ignore comments from template
+
+
+
+    it ( 'Keep whitespace as written', () => {
+                const template = `<ul>\n  <li>{{ name }}</li>\n  <!-- <li>{{ email }}</li> -->\n</ul>\n<pre>\nline 1\n    indented  line 2\n</pre>`
+                const templateFn = morph.build ({ template });
+                const result = templateFn( 'render', { name: 'Ada', email: 'ada@x.com' });
+                expect ( result ).toBe ( `<ul>\n  <li>Ada</li>\n  \n</ul>\n<pre>\nline 1\n    indented  line 2\n</pre>` )
+        }) // it keep whitespace
 
 
 
