@@ -42,8 +42,12 @@ npm install @peter.naydenov/morph
 Morph can be used in browser and node.js.
 ```js
 import morph from "@peter.naydenov/morph"
+// Optional helper for HTML escaping. See section 'HTML Escaping'
+// import morph, { escapeHtml } from "@peter.naydenov/morph"
+
 // Morph supports also require:
 // const morph = require("@peter.naydenov/morph")
+// const escapeHtml = morph.escapeHtml
 ```
 
 
@@ -153,7 +157,6 @@ const myTemplateDescription = {
     , handshake: {
                 // (optional) Example data used to render the template.
         }
-    , escape: false // (optional) HTML-escape the output of data-only placeholders. See section 'HTML Escaping'
 }
 ```
 `Template` is a string with placeholders where we render our external data. It's a skeleton of the template. Placeholders are the dynamic parts of the template.
@@ -240,6 +243,44 @@ Here are some examples:
 
 When input data is array, the result will be an array. Result for each element will stay separated until come the mixing function.
 
+### Mixing - when do you need `[]`
+
+Actions run from right to left. While the data is an array, every action to the left of the current one is applied **to each item separately**. A mixing action (`[]`) merges the items into a single value, so the next actions on the left are applied **once**, to the merged result.
+
+```js
+const helpers = {
+            li: `<li>{{ text }}</li>`
+          , ul: `<ul>{{ text }}</ul>`
+       };
+const data = { list: [ 'a', 'b' ] };
+
+`{{ list : ul, li }}`      // -> <ul><li>a</li></ul><ul><li>b</li></ul>   - 'ul' wraps every item
+`{{ list : ul, [], li }}`  // -> <ul><li>a</li><li>b</li></ul>            - items merged, then one 'ul'
+`{{ list : li }}`          // -> <li>a</li><li>b</li>
+`{{ list }}`               // -> ab
+```
+
+If nothing comes after the last action, the placeholder joins the array items by itself (`{{ list }}` and `{{ list : [] }}` give the same result). So `[]` is needed only when there is an action on its left that must receive all the items together - like `ul` above.
+
+**Anonymous mixing** (`[]`) is built in:
+- for an array of primitives it joins the items with `''` (`null` and `undefined` items become `''`);
+- for an array of objects it joins their `text` properties;
+- for an object it takes its `text` property (and publishes it to the upper data levels).
+
+**Named mixing** (`[]helperName`) gives the merging to your own helper. The helper receives the whole array as `data` and returns a single value (or a new array):
+
+```js
+const helpers = {
+            li  : `<li>{{ text }}</li>`
+          , coma: ({ data }) => data.join ( ', ' )
+       };
+
+`{{ list : []coma }}`        // ['a','b','c'] -> a, b, c
+`{{ list : ul, []coma, li }}` // ['a','b']     -> <ul><li>a</li>, <li>b</li></ul>
+```
+
+An empty array produces an empty merge: `{{ list : ul, [], li }}` with `list: []` renders `<ul></ul>`.
+
 Learn more about how actions work in the section 'helper functions' below.
 
 ## Helper Functions
@@ -281,36 +322,46 @@ const helpers = {
 
 `useHelper` signature: `useHelper(helperName, [dataOverride])`
 - `helperName`: String name of the helper to call.
-- `dataOverride`: Optional. Data to pass to the helper. If omitted, the current data context of the caller is used.
+- `dataOverride`: Optional. Data to pass to the helper. If omitted, the current data context of the caller is used. Any value you pass is used as is, including `''`, `0`, `false`, `null` and `undefined`, so `useHelper('escapeHtml', data.name)` returns `''` for an empty or missing name.
+
+What the called helper gets depends on its type:
+- **Function helper**: `{ data, dependencies, full, useHelper }`. `full` is the root data of the render. `memory` is not passed.
+- **String helper**: a mini-template filled with the data. A value that is not an object is available as `{{ text }}`. Placeholders inside it are filled with data only; their actions don't run. The result is not escaped.
+- **A `build()` output** registered as a helper: called as `fn('render', data, dependencies)`. It gets only `data` and `dependencies`. A value that is not an object is passed as `{ text: value }`. Morph recognises render functions by the public marker `fn.__isMorphTemplate === true`.
+
+Calling a name that isn't a helper returns `( Error: Helper 'name' is not available )`.
 
 
 
 ## HTML Escaping
 
-Templates that render user-provided data into HTML should escape it. Morph gives you three levels of control.
+Templates that render user-provided data into HTML should escape it. Morph does not escape anything by itself - you choose the placeholders that need it.
 
-**Built-in helper `escape`.** Available in every template without declaring it. Escapes `& < > " '`:
+**Helper `escapeHtml`.** Import it and add it to the template helpers. Escapes `& < > " '`:
 ```js
-const fn = morph.build ({ template: `<p>{{ comment : escape }}</p>` })
+import morph, { escapeHtml } from '@peter.naydenov/morph'
+
+const fn = morph.build ({
+                  template: `<p>{{ comment : escapeHtml }}</p>`
+                , helpers : { escapeHtml }
+            })
 fn ( 'render', { comment: '<script>steal()</script>' })
 // -> '<p>&lt;script&gt;steal()&lt;/script&gt;</p>'
 ```
-It works in action chains (`{{ items : escape, li }}` - escape each item, then render it with 'li') and inside your helper functions via `useHelper('escape', value)`. Defining your own helper named `escape` overrides the built-in.
+With CommonJS or the UMD build, the helper is a property of the morph object: `morph.escapeHtml`.
 
-**Template option `escape: true`.** Escapes the output of all data-only placeholders - placeholders without actions, where external data lands in the output directly:
+The helper is registered like any other, so you pick the name: `helpers: { esc: escapeHtml }` gives you `{{ comment : esc }}`. For an object it escapes the `text` property. `null` and `undefined` become `''`.
+
+It works in action chains (`{{ items : li, escapeHtml }}` - escape each item, then render it with 'li'). Actions run from right to left, so place `escapeHtml` to the right of helpers that produce markup - `{{ items : escapeHtml, li }}` escapes the `<li>` tags too.
+
+Inside your helper functions call it with `useHelper('escapeHtml', value)`. It works only if `escapeHtml` is in the template helpers:
 ```js
-const fn = morph.build ({
-      template: `<p>{{ comment }}</p>`
-    , escape: true
-    })
-fn ( 'render', { comment: '<img src=x onerror=alert(1)>' })
-// -> '<p>&lt;img src=x onerror=alert(1)&gt;</p>'
+helpers: {
+      escapeHtml
+    , comment: ({ data, useHelper }) => `<div class="comment">${ useHelper ( 'escapeHtml', data.text ) }</div>`
+}
 ```
-Placeholders with actions are not auto-escaped - helpers are your code and often produce markup on purpose. Escape inside them when they interpolate user data. To opt a single data-only placeholder out, mark it with the action `raw`:
-```js
-`{{ trustedHtml : raw }}` // rendered without escaping, even with escape: true
-```
-The option survives the commands `set` and `curry` - derived templates keep the same protection.
+Placeholders inside a string helper are filled with data only - their actions don't run. Use a function helper with `useHelper('escapeHtml', …)` when a helper needs to escape.
 
 **Command `curry` is injection-safe.** Rendered data can not introduce new placeholders in the curried template. Placeholder tags inside data values render as literal text:
 ```js
@@ -327,11 +378,12 @@ The first argument of the render function is the command. Available commands are
 
 
 ## Debug
-The `debug` command provides information about the template. The second argument is an instruction. Available instructions: `raw`, `demo`, `handshake`, `placeholders`, `count`.
+The `debug` command provides information about the template. The second argument is an instruction. Available instructions: `raw`, `demo`, `handshake`, `helpers`, `placeholders`, `count`.
 
 - `raw`: Returns the original template string.
 - `demo`: Renders the template with handshake data.
 - `handshake`: Returns the handshake object.
+- `helpers`: Returns the names of the template's helpers, separated by commas.
 - `placeholders`: Returns a string of placeholder names separated by commas.
 - `count`: Returns the number of unresolved placeholders in the current template state.
 
@@ -409,23 +461,38 @@ This allows chaining partial renders or completing with defaults using `('render
 
 
 ## Set
-The `set` command modifies the template by merging new helpers, handshake, or replacing placeholders, then returns a new render function with the changes applied.
+The `set` command returns a **new** render function with changes applied. The original render function stays unchanged. It can:
+- `helpers`: add helpers or replace existing ones with the same name. Helpers not mentioned stay.
+- `handshake`: merge new keys into the handshake.
+- `placeholders`: replace placeholders, addressed by index or by name.
 
 ```js
 const template = morph.build({
-    template: 'Hello {{name}}!',
+    template: 'Hello {{ name : format }}!',
     helpers: { format: ({data}) => data.toLowerCase() },
     handshake: { name: 'World' }
 });
 
 const modified = template('set', {
     helpers: { format: ({data}) => data.toUpperCase() },
-    placeholders: { 0: '{{greeting}}' } // Replace first placeholder
+    placeholders: { 0: '{{ greeting : format }}' } // Replace the first placeholder
 });
-// modified has updated helpers and template 'Hello {{greeting}}!'
 
-const result = modified('render', { greeting: 'Hi' });
-// result: 'HELLO HI!' (note: format applied to 'Hi')
+modified('render', { greeting: 'Hi' });   // 'Hello HI!'
+template('render', { name: 'Hi' });       // 'Hello hi!' - the original is unchanged
+```
+
+### Helpers provided later
+`build` doesn't check that the helpers a template uses exist. A missing helper only shows at render time, as `( Error: Helper 'name' is not available )`. So you can build a template without some helpers and add them later with `set`, e.g. one version per use case:
+
+```js
+const price = morph.build({ template: '{{ price : formatPrice }}' });
+
+const eur = price('set', { helpers: { formatPrice: ({ data }) => data.toFixed(2) + ' €' } });
+const usd = price('set', { helpers: { formatPrice: ({ data }) => '$' + data.toFixed(2) } });
+
+eur('render', { price: 5 });   // '5.00 €'
+usd('render', { price: 5 });   // '$5.00'
 ```
 
 
