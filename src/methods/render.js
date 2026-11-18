@@ -25,7 +25,9 @@ function renderFactory ({ _renderHolder, missingHelper }) {
  * @returns {any} The result of the rendering process, or an error string if the helper is not available.
  */
 function render ( theData, name, helpers, original, dependencies, ...args ) {
-        const useHelper = ( targetName, targetData ) => render ( targetData || theData, targetName, helpers, original, dependencies, ...args )
+        // Only an omitted argument falls back to the current data. Any passed value is used,
+        // including '', 0, false, null and undefined (e.g. a missing property)
+        const useHelper = ( targetName, ...target ) => render ( target.length ? target[0] : theData, targetName, helpers, original, dependencies, ...args )
         if ( !helpers[name] )   return missingHelper ( name )
 
         const isRenderFunction = typeof helpers[name] === 'function';
