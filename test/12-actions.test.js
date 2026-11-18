@@ -1,4 +1,4 @@
-import morph from '../src/main.js'
+import morph, { escapeHtml } from '../src/main.js'
 import _actionSupplyFactory from '../src/methods/_actionSupply.js'
 import _renderHolderFactory from '../src/methods/_renderHolder.js'
 import _chopTemplate from '../src/methods/_chopTemplates.js'
@@ -65,12 +65,12 @@ describe ( 'morph: action edge cases (coverage)', () => {
 
 
 
-    it ( "Built-in 'escape' helper escapes values; null data leaves the placeholder untouched", () => {
-                const fn = morph.build ({ template: `[{{ x : escape }}]` });
+    it ( "Helper 'escapeHtml' escapes values; null data leaves the placeholder untouched", () => {
+                const fn = morph.build ({ template: `[{{ x : escapeHtml }}]`, helpers: { escapeHtml } });
                 expect ( fn ( 'render', { x: '<b>' }) ).toBe ( '[&lt;b&gt;]' )
                 expect ( fn ( 'render', { x: { text: '<i>' } }) ).toBe ( '[&lt;i&gt;]' )
                 // null resolves to nothing placed - the raw placeholder survives
-                expect ( fn ( 'render', { x: null }) ).toBe ( '[{{ x : escape }}]' )
+                expect ( fn ( 'render', { x: null }) ).toBe ( '[{{ x : escapeHtml }}]' )
         }) // it escape helper edge cases
 
 
