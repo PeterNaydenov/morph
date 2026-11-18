@@ -32,7 +32,7 @@ import _setupActions    from './methods/_setupActions.js'
 import actionExtendedRender from './methods/actionExtendedRender.js'
 
 // Factories (receive their dependencies below)
-import _escapeFactory               from './methods/_escape.js'
+import _escapeFactory, { escapeHtml } from './methods/_escape.js'
 import _actionSupplyFactory         from './methods/_actionSupply.js'
 import _defineDataFactory           from './methods/_defineData.js'
 import _readTemplateFactory         from './methods/_readTemplate.js'
@@ -51,7 +51,7 @@ import buildFactory                 from './methods/build.js'
 // Wiring - dependency order: leaves first, consumers after them
 const deps = { settings, stack, walk, _defineDataType, missingHelper, _setupActions }
 
-Object.assign ( deps, _escapeFactory ({ settings }) )                       // escapeHtml, escapeHelper, neutralizeTags, restoreTags
+Object.assign ( deps, _escapeFactory ({ settings }) )                       // neutralizeTags, restoreTags
 
 deps._actionSupply      = _actionSupplyFactory ({ stack })
 deps._defineData        = _defineDataFactory ({ walk })
@@ -66,7 +66,7 @@ deps.actionOverwrite    = actionOverwrite
 deps.actionExtendedRender = actionExtendedRender
 deps.executeActions     = executeActionsFactory (deps)
 
-const { handleDebug, handleSet, handleSnippets } = processCommandsFactory ({ escapeHelper: deps.escapeHelper })
+const { handleDebug, handleSet, handleSnippets } = processCommandsFactory ()
 
 deps.processPlaceholders = processPlaceholdersFactory ({
                                   _defineData       : deps._defineData
@@ -75,7 +75,6 @@ deps.processPlaceholders = processPlaceholdersFactory ({
                                 , _setupActions
                                 , executeActions    : deps.executeActions
                                 , render            : deps.render
-                                , escapeHtml        : deps.escapeHtml
                                 , neutralizeTags    : deps.neutralizeTags
                                 , missingHelper
                             })
@@ -320,6 +319,9 @@ const morphAPI = {
 
 
 
+// Optional helper - not built in. Add it to a template's helpers to use it.
+// A separate named export, so bundlers drop it when it isn't imported.
+export { escapeHtml }
 export default morphAPI
 
 
