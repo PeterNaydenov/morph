@@ -39,9 +39,10 @@ not data.
 
 | Instruction | Returns |
 | --- | --- |
-| `'raw'` | The original template string (with comments and whitespace stripped) |
+| `'raw'` | The original template string (with comments stripped) |
 | `'demo'` | Renders the template with handshake data (returns the same as `fn('render', 'demo')` would) |
 | `'handshake'` | The handshake object (so you can inspect default values) |
+| `'helpers'` | The names of the template's helpers, separated by `, ` |
 | `'placeholders'` | A string of placeholder names separated by commas (in source order). Indexes (0-based) are also accepted by `snippets` even when names are missing. |
 | `'count'` | The number of unresolved placeholders in the current render (post-render) |
 
@@ -93,28 +94,45 @@ template exposes.
 
 ## `set`
 
-Modify the template in place and return a **new** render function with
-the changes applied. The original render function is unchanged.
+Return a **new** render function with the changes applied. The original
+render function is unchanged.
 
 ```js
-const modified = fn('set', {
-  helpers:    { format: ({ data }) => data.toUpperCase() },
-  handshake:  { name: 'Alice' },
-  placeholders: { 0: '{{greeting}}' },  // replace placeholder at index 0
+const fn = morph.build({
+  template: 'Hello {{ name : format }}!',
+  helpers:  { format: ({ data }) => data.toLowerCase() },
 });
-modified('render', { greeting: 'Hi' });  // 'HI'
+const modified = fn('set', {
+  helpers:      { format: ({ data }) => data.toUpperCase() },
+  handshake:    { name: 'Alice' },
+  placeholders: { 0: '{{ greeting : format }}' },  // replace placeholder at index 0
+});
+modified('render', { greeting: 'Hi' });  // 'Hello HI!'
+fn('render', { name: 'Hi' });            // 'Hello hi!' - unchanged
 ```
 
 ### Set options
 
 | Key | Type | Purpose |
 | --- | --- | --- |
-| `helpers` | object | Replace or merge helpers. New keys win; existing helpers not in the object stay. |
-| `handshake` | object | Replace the handshake entirely. |
+| `helpers` | object | Merge helpers. New keys are added, same names replace; helpers not in the object stay. |
+| `handshake` | object | Merge into the handshake. New keys are added, same keys replace. |
 | `placeholders` | object | Map from placeholder index (or name) to a new placeholder string. Lets you swap `{{ name }}` for `{{ nickname }}` without rewriting the template. |
 
-The `escape` flag of the original description is preserved across `set`
-calls.
+### Helpers provided later
+
+`build()` doesn't check that the helpers a template uses exist. A missing
+helper only shows at render time, as `( Error: Helper 'x' is not available )`.
+So a template can be built without some helpers and get them later through
+`set`, for example one version per use case:
+
+```js
+const price = morph.build({ template: '{{ price : formatPrice }}' });
+const eur = price('set', { helpers: { formatPrice: ({ data }) => data.toFixed(2) + ' €' } });
+const usd = price('set', { helpers: { formatPrice: ({ data }) => '$' + data.toFixed(2) } });
+eur('render', { price: 5 });  // '5.00 €'
+usd('render', { price: 5 });  // '$5.00'
+```
 
 ## `curry`
 
