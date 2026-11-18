@@ -64,16 +64,52 @@ helpers: {
 }
 ```
 
-`useHelper` handles both helper **functions** and helper **templates**.
-For a template helper, it builds the result by running the template
-string through the current render context (with the override data).
+### Which data the called helper gets
 
-### Detecting a `build()` output
+Only an **omitted** second argument falls back to the caller's current
+data. Any value you pass is used as is, including `''`, `0`, `false`,
+`null` and `undefined` (a missing property). So
+`useHelper('escapeHtml', data.name)` returns `''` for an empty or missing
+name, and a recursion like `useHelper('count', data - 1)` reaches 0.
 
-`useHelper` distinguishes a `build()` render function from a user helper
-by a `__isMorphTemplate` marker on the function (added in 3.4.2 to fix
-a heuristic that misidentified 2-arg user helpers). Don't depend on
-function arity or any other signal.
+### What the called helper receives
+
+- **Function helper**: `{ data, dependencies, full, useHelper }`. `full`
+  is always the root data of the render. `memory` is **not** passed: it
+  is `undefined` in a helper reached through `useHelper`. Pass what you
+  need in the data instead.
+- **String helper (template)**: the template is filled with the data. A
+  value that is not an object is wrapped as `{ text: value }`, so the
+  template reads it as `{{ text }}`. Placeholders inside the template are
+  filled with data only; actions in them don't run. The result is not
+  escaped.
+- **`build()` output** registered as a helper: called as
+  `fn('render', data, dependencies)`.
+
+### A `build()` output as a helper
+
+A render function from `build()` can be registered as a helper directly,
+in `helpers` or through `set`. It works in placeholders, lists and
+`useHelper` alike; morph calls it as `fn('render', data, dependencies)`:
+
+```js
+const Item = morph.build({ template: '<li>{{ name }}</li>' })
+const List = morph.build({ template: '<ul>{{ items : [], item }}</ul>', helpers: { item: Item } })
+List('render', { items: [{ name: 'Ada' }] })   // '<ul><li>Ada</li></ul>'
+```
+
+- **What it receives:** only `data` and `dependencies`. It is an
+  independent template, so it doesn't get the outer `full`, `memory` or
+  `useHelper`; its own helpers stay its own.
+- **Non-object values** (a string, a number) are passed as
+  `{ text: value }`, like for string helpers, so the component reads them
+  as `{{ text }}`. Without this a string would be read as a debug
+  instruction, and `'demo'` would render the component's handshake.
+- **How morph recognises it:** every function returned by `build()`
+  carries `__isMorphTemplate === true`. This marker is public and stable:
+  tools built on morph (the Vite plugin, for one) check it too. Morph
+  wraps marked functions into helpers when the template is read. Don't
+  rely on function arity or any other signal.
 
 ### Recursive calls
 
@@ -169,4 +205,5 @@ Function helpers are required when:
 | `dependencies` is empty | You forgot to pass the third arg to `fn('render', data, deps)`. Build-time deps are passed to `build()`, not the render call. |
 | `memory` is `{}` | No `^name` action in the chain, or the action ran on a different data slice |
 | Recursive helper loops forever | Base case never reached; debug with `console.log` in the helper |
-| Helper runs in a different scope than expected | Helper name collides with another (e.g. your `escape` shadowing the built-in) — use `useHelper('escape', val)` to call the built-in explicitly |
+| `useHelper('escapeHtml', val)` returns `( Error: Helper 'escapeHtml' is not available )` | `escapeHtml` is not built in; import it and add it to the template's `helpers` |
+| `memory` is `undefined` in a helper | The helper was called through `useHelper`, which doesn't pass `memory` |
