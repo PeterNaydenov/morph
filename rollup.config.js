@@ -6,7 +6,7 @@ import terser     from '@rollup/plugin-terser';
 export default [
 	// browser-friendly UMD build
 	{
-		input: 'src/main.js',
+		input: 'src/legacy.js',
 		output: {
 			name: 'morph',
 			file: 'dist/morph.umd.js',
@@ -31,12 +31,17 @@ export default [
 	// an array for the `output` option, where we can specify
 	// `file` and `format` for each target)
 	{
+		input: 'src/legacy.js',
+		external: ['@peter.naydenov/walk', '@peter.naydenov/stack'],
+		output: { file: 'dist/morph.cjs', format: 'cjs' },
+		plugins: [ terser() ]
+	},
+
+	// ES module (for bundlers). escapeHtml is a named export here.
+	{
 		input: 'src/main.js',
 		external: ['@peter.naydenov/walk', '@peter.naydenov/stack'],
-		output: [
-			{ file: 'dist/morph.cjs'    , format: 'cjs' },
-			{ file: 'dist/morph.esm.mjs', format: 'es' }
-		],
+		output: { file: 'dist/morph.esm.mjs', format: 'es' },
 		plugins: [ terser() ]
 	}
 ];
