@@ -18,34 +18,9 @@ const
  *
  * @param {object} deps
  * @param {object} deps.settings - Template delimiters ({@link module:settings})
- * @returns {{ escapeHtml: Function, escapeHelper: Function, neutralizeTags: Function, restoreTags: Function }}
+ * @returns {{ neutralizeTags: Function, restoreTags: Function }}
  */
 function _escapeFactory ({ settings }) {
-
-
-
-/**
- * Escapes HTML special characters: & < > " '
- *
- * @param {any} value - Value to escape. Non-strings are converted first.
- * @returns {string} Escaped string
- */
-function escapeHtml ( value ) {
-    return String ( value ).replace ( /[&<>"']/g, ch => ESCAPE_MAP[ch] )
-} // escapeHtml func.
-
-
-
-/**
- * Built-in helper 'escape'. Available in every template without declaring it.
- * Escapes the data (or its 'text' property) for safe use inside HTML.
- * A user helper with the same name takes precedence.
- */
-function escapeHelper ({ data }) {
-    if ( data == null )   return ''
-    const value = ( typeof data === 'object'  &&  'text' in data )  ?  data.text  :  data
-    return escapeHtml ( value )
-} // escapeHelper func.
 
 
 
@@ -78,7 +53,39 @@ function restoreTags ( part ) {
 } // restoreTags func.
 
 
-return { escapeHtml, escapeHelper, neutralizeTags, restoreTags }
+return { neutralizeTags, restoreTags }
 } // _escapeFactory func.
 
+
+
+/**
+ * Escapes HTML special characters: & < > " '
+ *
+ * @param {any} value - Value to escape. Non-strings are converted first.
+ * @returns {string} Escaped string
+ */
+function escapeText ( value ) {
+    return String ( value ).replace ( /[&<>"']/g, ch => ESCAPE_MAP[ch] )
+} // escapeText func.
+
+
+
+/**
+ * Helper 'escapeHtml'. Not built in - add it to the template helpers to use it:
+ * `import morph, { escapeHtml } from '@peter.naydenov/morph'`.
+ * Escapes the data (or its 'text' property) for safe use inside HTML.
+ *
+ * @param {object} args - Standard helper arguments
+ * @param {any} args.data - Value to escape. null and undefined become ''.
+ * @returns {string} Escaped string
+ */
+function escapeHtml ({ data }) {
+    if ( data == null )   return ''
+    const value = ( typeof data === 'object'  &&  'text' in data )  ?  data.text  :  data
+    return escapeText ( value )
+} // escapeHtml func.
+
+
+
+export { escapeHtml }
 export default _escapeFactory
