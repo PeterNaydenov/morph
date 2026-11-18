@@ -1,6 +1,6 @@
 
 import { describe, it, expect } from 'vitest'
-import morph from '../src/main.js'
+import morph, { escapeHtml } from '../src/main.js'
 
 describe('Helper Function argument: useHelper', () => {
 
@@ -152,5 +152,74 @@ describe('Helper Function argument: useHelper', () => {
         const result = outer('render', { x: { name: 'Peter' } })
         expect(result).toBe('Hi Peter')
     }) // it build() output still works through useHelper
+
+
+
+    it('Uses a build() output directly as a helper in placeholders and lists', () => {
+        const Item = morph.build({ template: '<li>{{ name }}</li>' })
+        const List = morph.build({ template: '<ul>{{ items : [], item }}</ul>' })
+        const UserList = List('set', { helpers: { item: Item } })
+        expect(UserList('render', { items: [{ name: 'Ada' }, { name: 'Linus' }] })).toBe('<ul><li>Ada</li><li>Linus</li></ul>')
+
+        const Card = morph.build({ template: '{{ user : item }}', helpers: { item: Item } })
+        expect(Card('render', { user: { name: 'Ada' } })).toBe('<li>Ada</li>')
+    }) // it build() output as helper
+
+
+
+    it('Passes dependencies on to a build() output used as a helper', () => {
+        const Item = morph.build({ template: '<li>{{ name : greet }}</li>', helpers: { greet: ({ data, dependencies }) => dependencies.hi + data } })
+        const List = morph.build({ template: '<ul>{{ items : [], item }}</ul>', helpers: { item: Item } })
+        expect(List('render', { items: [{ name: 'Ada' }] }, { hi: 'Hi ' })).toBe('<ul><li>Hi Ada</li></ul>')
+    }) // it dependencies reach build() output
+
+
+
+    it('Wraps non-object values for a build() output used as a helper', () => {
+        const Item = morph.build({ template: '<li>{{ text }}</li>', handshake: { text: 'DEMO' } })
+        const List = morph.build({ template: '<ul>{{ items : [], item }}</ul>', helpers: { item: Item } })
+        // Strings are not read as debug instructions, 'demo' doesn't render the handshake
+        expect(List('render', { items: ['a', 'demo', 5] })).toBe('<ul><li>a</li><li>demo</li><li>5</li></ul>')
+    }) // it non-object values
+
+
+
+    it('Passes falsy values instead of falling back to the current data', () => {
+        const app = morph.build({
+            template: '{{ @all : row }}',
+            helpers: {
+                show: ({ data }) => JSON.stringify(data) ?? 'undefined',
+                row: ({ data, useHelper }) => [ '', 0, false, null, data.missing ]
+                                                    .map(v => useHelper('show', v))
+                                                    .join('|')
+            }
+        })
+        expect(app('render', { name: 'x' })).toBe('""|0|false|null|undefined')
+    }) // it falsy values
+
+
+
+    it('Escapes an empty or missing value to an empty string', () => {
+        const app = morph.build({
+            template: '{{ @all : row }}',
+            helpers: {
+                escapeHtml,
+                row: ({ data, useHelper }) => `[${useHelper('escapeHtml', data.name)}][${useHelper('escapeHtml', data.missing)}]`
+            }
+        })
+        expect(app('render', { name: '' })).toBe('[][]')
+    }) // it escape empty value
+
+
+
+    it('Stops recursion at 0', () => {
+        const app = morph.build({
+            template: '{{ n : count }}',
+            helpers: {
+                count: ({ data, useHelper }) => data > 0 ? `${data},${useHelper('count', data - 1)}` : 'zero'
+            }
+        })
+        expect(app('render', { n: 2 })).toBe('2,1,zero')
+    }) // it recursion to 0
 
 }) // describe
