@@ -36,7 +36,6 @@ function buildFactory ({ _readTemplate, _defineDataType, walk, processPlaceholde
  * @property {string} template - Data to be rendered;
  * @property {Object.<string, HelperFn|string>} [helpers] - Optional. Object with helper functions or simple templates for this template;
  * @property {object} [handshake] - Optional. Example for data to be rendered with;
- * @property {boolean} [escape] - Optional. HTML-escape the output of data-only placeholders. Mark single placeholders with action 'raw' to opt out;
  */
 
 /**
@@ -69,7 +68,7 @@ const COMMANDS = [ 'render', 'debug', 'snippets', 'set', 'curry' ]
  * @returns {RenderFn|tupleResult} - rendering function
  */
 function build ( tpl, extra = false, buildDependencies = {}) {
-        const { hasError, placeholders, chop, helpers, handshake, snippets, escape } = _readTemplate ( tpl );
+        const { hasError, placeholders, chop, helpers, handshake, snippets } = _readTemplate ( tpl );
 
         if ( hasError ) {
                 const fail = () => hasError
@@ -110,7 +109,6 @@ function build ( tpl, extra = false, buildDependencies = {}) {
                                                 , memory : {}
                                                 , args
                                                 , onlySnippets
-                                                , escape
                                                 , neutralize
                                         });
 
@@ -137,12 +135,12 @@ function build ( tpl, extra = false, buildDependencies = {}) {
                 if ( !knownCommand )   return `Error: Wrong command "${command}". Available commands: ${COMMANDS.join ( ', ' )}.`
 
                 // Commands 'set' and 'curry' do not render. They produce a new rendering function.
-                if ( command === 'set' )   return handleSet ( d, { helpers, handshake, placeholders, chop, build, buildDependencies, escape })
+                if ( command === 'set' )   return handleSet ( d, { helpers, handshake, placeholders, chop, build, buildDependencies })
                 if ( command === 'curry' ) {
                         const rendered = renderPass ( d, dependencies, args, { neutralize: true })
                         // Curry mirrors 'render': one result per data element. An object
                         // produces a single rendering function, an array - one per element.
-                        const curried = r => build ({ template: r, helpers, handshake, escape }, false, buildDependencies )
+                        const curried = r => build ({ template: r, helpers, handshake }, false, buildDependencies )
                         return Array.isArray ( rendered )   ?   rendered.map ( curried )   :   curried ( rendered )
                     }
 
@@ -154,9 +152,9 @@ function build ( tpl, extra = false, buildDependencies = {}) {
                 return renderPass ( d, dependencies, args, { onlySnippets: true, activePlaceholders: selected || placeholders })
         } // success func.
 
-        // Marker: lets useHelper() recognise a build() output without relying on
-        // the function's arity (which collides with user helpers that declare
-        // 2+ positional parameters).
+        // Marker: lets _readTemplate recognise a build() output used as a helper
+        // and wrap it, without relying on the function's arity (which collides
+        // with user helpers that declare 2+ positional parameters).
         success.__isMorphTemplate = true
 
         return extra ? [ true, success ] : success
