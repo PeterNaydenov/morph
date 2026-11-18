@@ -7,6 +7,8 @@ rollup.config.js
 .mocharc.json
 vitest.config.js
 dist/src/
+src/legacy.js
+dist/legacy.d.ts
 
 # Tests
 test
