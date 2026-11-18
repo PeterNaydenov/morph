@@ -2,6 +2,8 @@
 
 The engine exposes a single default export with six methods. No constructor, no classes, no instance state outside the storage.
 
+There is one optional named export, the `escapeHtml` helper: `import morph, { escapeHtml } from '@peter.naydenov/morph'`. It is not on the default object in ESM, so bundlers drop it when you don't import it. The CommonJS and UMD builds put it on the morph object instead: `morph.escapeHtml`. See `escapeHtml.md`.
+
 ## `morph.build(templateDescription, [asTuple], [buildDependencies])`
 
 Build a render function from a template description. **Call once per template**; the returned function is what you call many times.
@@ -11,7 +13,6 @@ const fn = morph.build({
   template: 'Hello, {{ name }}!',
   helpers: { /* ... */ },
   handshake: { name: 'World' },
-  escape: false, // optional
 });
 ```
 
@@ -19,7 +20,7 @@ const fn = morph.build({
 
 | Name | Type | Default | Purpose |
 | --- | --- | --- | --- |
-| `templateDescription` | `Template` | required | `{ template, helpers?, handshake?, escape? }` |
+| `templateDescription` | `Template` | required | `{ template, helpers?, handshake? }` |
 | `asTuple` | `boolean` | `false` | If `true`, returns `[success, fn]` so you can detect a broken template. If `false`, returns the render function directly (or an error function that returns a string with the error). |
 | `buildDependencies` | `object` | `{}` | Static dependencies baked into the render function. Render-time `dependencies` are merged on top. |
 
@@ -28,6 +29,7 @@ const fn = morph.build({
 - Default: a `RenderFn` (see `references/commands.md`).
 - With `asTuple: true`: `[boolean, RenderFn | ErrorFn]`. The boolean is `true` on success.
 - If the template is broken (malformed placeholder, wrong action prefix, etc.): a function whose only behaviour is to return the error message as a string.
+- If the description has an `escape` property (the option was removed in v4, `true` or `false`): the error function returns `Error: Template option "escape" was removed in v4. Add the escapeHtml helper to the placeholders that need it.` With `asTuple: true` you get `[false, fn]`.
 
 ### Template description shape
 
@@ -36,7 +38,6 @@ type Template = {
   template: string;                          // required
   helpers?: Record<string, HelperFn | string>; // optional
   handshake?: object;                        // optional demo data
-  escape?: boolean;                          // optional, default false
 };
 
 type HelperFn = (args: {
@@ -48,7 +49,7 @@ type HelperFn = (args: {
 }) => any;
 ```
 
-> **Parsing note.** HTML comments (`<!-- ... -->`) and runs of multiple whitespace are stripped from `template` before parsing. Don't try to use whitespace or comments to control output formatting.
+> **Parsing note.** HTML comments (`<!-- ... -->`) are stripped from `template` before parsing, placeholders inside them included. Whitespace is kept exactly as written, so `<pre>`, `<textarea>` and non-HTML templates render as authored.
 
 ## `morph.add(location, templateOrFn, [...buildArgs])`
 
